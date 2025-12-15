@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>雷雨霓虹 - 番茄鐘計時器</title>
+    <style>
+        /* CSS 樣式開始 */
+        body {
+            background-color: #0a0a0a;
+            color: #00FFFF; /* 青色為主要文字顏色 */
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            text-align: center;
+            cursor: pointer; /* 提示使用者點擊啟用聲音 */
+        }
+
+        .container {
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.5);
+            background-color: rgba(20, 20, 20, 0.8);
+            backdrop-filter: blur(5px);
+        }
+
+        .timer {
+            font-size: 8rem;
+            font-weight: bold;
+            text-shadow: 0 0 10px #00FFFF;
+            margin-bottom: 20px;
+            transition: color 0.5s;
+        }
+
+        /* 休息模式下的紅色調 */
+        body.rest-mode {
+            color: #FF0000;
+        }
+
+        body.rest-mode .timer {
+            text-shadow: 0 0 10px #FF0000;
+        }
+
+        .controls button {
+            background-color: transparent;
+            border: 2px solid #00FFFF;
+            color: #00FFFF;
+            padding: 10px 20px;
+            font-size: 1rem;
+            cursor: pointer;
+            margin: 5px;
+            border-radius: 5px;
+            transition: background-color 0.3s, color 0.3s, border-color 0.3s;
+        }
+
+        .controls button:hover {
+            background-color: #00FFFF;
+            color: #0a0a0a;
+        }
+
+        body.rest-mode .controls button {
+            border-color: #FF0000;
+            color: #FF0000;
+        }
+        
+        body.rest-mode .controls button:hover {
+            background-color: #FF0000;
+            color: #0a0a0a;
+        }
+
+        .settings-container {
+            margin-top: 20px;
+            padding: 15px;
+            border-top: 1px solid rgba(0, 255, 255, 0.3);
+        }
+
+        .settings-container label {
+            margin: 0 10px;
+            font-size: 0.9rem;
+        }
+
+        .settings-container input {
+            width: 50px;
+            background: transparent;
+            border: 1px solid #00FFFF;
+            color: #00FFFF;
+            padding: 5px;
+            text-align: center;
+        }
+        /* CSS 樣式結束 */
+    </style>
+</head>
+<body>
+
+    <div class="container" onclick="initializeAudio()">
+        <div class="timer" id="timer">25:00</div>
+        <div class="controls">
+            <button id="startButton">開始</button>
+            <button id="pauseButton" style="display: none;">暫停</button>
+            <button id="resetButton">重設</button>
+        </div>
+        <div class="settings-container">
+            <label>工作時間 (分): <input type="number" id="workTimeInput" value="25" min="1"></label>
+            <label>休息時間 (分): <input type="number" id="restTimeInput" value="5" min="1"></label>
+        </div>
+        <p style="font-size: 0.8rem; margin-top: 15px;">點擊任意處啟用雨聲</p>
+    </div>
+
+    <!-- 內嵌雨聲音頻 -->
+    <audio id="rainAudio" loop>
+        <source src="assets.mixkit.co" type="audio/mpeg">
+        您的瀏覽器不支援 audio 元素。
+    </audio>
+
+    <script>
+        // JavaScript 腳本開始
+        const timerDisplay = document.getElementById('timer');
+        const startButton = document.getElementById('startButton');
+        const pauseButton = document.getElementById('pauseButton');
+        const resetButton = document.getElementById('resetButton');
+        const workTimeInput = document.getElementById('workTimeInput');
+        const restTimeInput = document.getElementById('restTimeInput');
+        const rainAudio = document.getElementById('rainAudio');
+        const body = document.body;
+
+        let countdown;
+        let isRunning = false;
+        let isWorkMode = true;
+        let duration = 25 * 60; // 預設工作時間 (秒)
+
+        // 嘗試初始化音訊播放，處理瀏覽器自動播放限制
+        function initializeAudio() {
+            if (rainAudio.paused) {
+                rainAudio.play().catch(error => console.error("Audio playback failed:", error));
+                body.onclick = null; // 播放後移除點擊事件監聽器
+            }
+        }
+
+        function startTimer() {
+            if (isRunning) return;
+            isRunning = true;
+            startButton.style.display = 'none';
+            pauseButton.style.display = 'inline-block';
+            
+            // 確保音頻已播放
+            initializeAudio();
+
+            countdown = setInterval(() => {
+                const minutes = Math.floor(duration / 60);
+                const seconds = duration % 60;
+                timerDisplay.textContent = `${minutes < 10 ? '0' : ''}${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
+
+                if (duration <= 0) {
+                    clearInterval(countdown);
+                    switchMode();
+                } else {
+                    duration--;
+                }
+            }, 1000);
+        }
+
+        function pauseTimer() {
+            isRunning = false;
+            clearInterval(countdown);
+            startButton.style.display = 'inline-block';
+            pauseButton.style.display = 'none';
+        }
+
+        function resetTimer() {
+            pauseTimer();
+            isWorkMode = true;
+            body.classList.remove('rest-mode');
+            duration = parseInt(workTimeInput.value) * 60;
+            timerDisplay.textContent = `${workTimeInput.value < 10 ? '0' : ''}${workTimeInput.value}:00`;
+        }
+
+        function switchMode() {
+            isWorkMode = !isWorkMode;
+            if (isWorkMode) {
+                duration = parseInt(workTimeInput.value) * 60;
+                body.classList.remove('rest-mode');
+                alert("休息結束！開始新的工作階段。");
+            } else {
+                duration = parseInt(restTimeInput.value) * 60;
+                body.classList.add('rest-mode');
+                alert("工作結束！開始休息。");
+            }
+            startTimer();
+        }
+
+        // 事件監聽器
+        startButton.addEventListener('click', startTimer);
+        pauseButton.addEventListener('click', pauseTimer);
+        resetButton.addEventListener('click', resetTimer);
+        
+        // 當設定變更時重設計時器
+        workTimeInput.addEventListener('change', resetTimer);
+        restTimeInput.addEventListener('change', resetTimer);
+
+        // 初始化顯示時間
+        timerDisplay.textContent = `${workTimeInput.value}:00`;
+
+        // JavaScript 腳本結束
+    </script>
+</body>
+</html>
